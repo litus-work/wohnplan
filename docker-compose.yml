@@ -1,0 +1,45 @@
+# Production on one VPS (e.g. IONOS): `cp .env.example .env`, fill it in, `docker compose up -d --build`.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-wohnplan}
+      POSTGRES_USER: ${POSTGRES_USER:-wohnplan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment: &backend-env
+      POSTGRES_HOST: db
+      MEDIA_ROOT: /data/media
+    volumes: [media:/data/media]
+    depends_on: { db: { condition: service_healthy } }
+
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment: *backend-env
+    command: ["python", "manage.py", "run_worker"]
+    volumes: [media:/data/media]
+    depends_on: [backend]
+
+  web:
+    build:
+      context: ./frontend
+      args: { PUBLIC_SITE_URL: "https://${SITE_ADDRESS:-localhost}" }
+    restart: unless-stopped
+    environment: { SITE_ADDRESS: "${SITE_ADDRESS:-:80}" }
+    ports: ["80:80", "443:443"]
+    volumes: [media:/data/media:ro, caddy:/data/caddy]
+    depends_on: [backend]
+
+volumes: { db: {}, media: {}, caddy: {} }

@@ -1,0 +1,144 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="Eigene Wohnung anlegen" description="Fotos oder ein Video der Wohnung hochladen, die KI zeichnet einen Grundriss, danach korrigieren und möblieren." page="neu">
+<main class="flow">
+  <section class="band">
+    <h1>Aus Fotos wird ein Grundriss</h1>
+    <p class="lead">Laden Sie Fotos oder ein kurzes Rundgang-Video hoch. Claude erkennt Räume, Türen, Fenster und Dachschrägen und schätzt die Maße. Den Entwurf korrigieren Sie danach im Editor und stellen Möbel.</p>
+  </section>
+  <section class="band grid2">
+    <form id="f" class="card" novalidate>
+      <h2>1. Wohnung und Aufnahmen</h2>
+      <label>Name<input id="name" value="Meine Wohnung" maxlength="80" required></label>
+      <div id="drop" class="drop" tabindex="0" role="button" aria-describedby="drophelp">
+        <b>Fotos und Videos hier ablegen</b><span id="drophelp">oder antippen zum Auswählen. JPEG, PNG, HEIC, MP4, MOV. Bis 40 Dateien.</span>
+        <input id="files" type="file" accept="image/*,video/*" multiple hidden>
+      </div>
+      <ul id="list" class="files"></ul>
+      <h2>2. Was Sie schon wissen</h2>
+      <p class="s">Ein bekanntes Maß macht den Entwurf viel genauer.</p>
+      <div class="row3">
+        <label>Bodenfliese<select id="tile"><option value="">keine / unbekannt</option><option value="0.3">30 × 30 cm</option><option value="0.33">33 × 33 cm</option><option value="0.4">40 × 40 cm</option><option value="0.5">50 × 50 cm</option><option value="0.6">60 × 60 cm</option></select></label>
+        <label>Raumhöhe in cm<input id="height" type="number" inputmode="numeric" min="180" max="500" placeholder="z. B. 250"></label>
+        <label>Zimmer<input id="rooms" type="number" inputmode="numeric" min="1" max="20" placeholder="z. B. 3"></label>
+      </div>
+      <label>Hinweise für die KI<textarea id="notes" maxlength="1500" placeholder="z. B. Dachgeschoss, Schrägen an den Längsseiten. Küche 2,82 m breit gemessen."></textarea></label>
+      <label class="ck"><input type="checkbox" id="ok">Ich bin einverstanden, dass die Bilder zur Auswertung an Anthropic (Claude) übertragen werden. Ortsdaten werden vorher entfernt.</label>
+      <div class="row"><button class="primary" id="go" type="submit">Grundriss erstellen</button><button type="button" id="blank">Ohne KI selbst zeichnen</button></div>
+      <p id="err" class="bad" role="alert"></p>
+    </form>
+    <div class="card" id="status" hidden>
+      <h2>3. Auswertung</h2>
+      <ol class="steps" id="steps"></ol>
+      <p class="s" id="detail"></p>
+    </div>
+    <div class="card" id="mine-c" hidden>
+      <h2>Ihre Wohnungen in diesem Browser</h2>
+      <ul class="mine" id="mine"></ul>
+    </div>
+  </section>
+</main>
+</Base>
+<style is:global>
+  .flow{max-width:1240px;margin:0 auto}
+  .band{padding:clamp(24px,4vw,48px) max(16px,4vw) 0}
+  .lead{font-size:18px;max-width:62ch}
+  .grid2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:start;padding-bottom:48px}
+  .card{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:20px}
+  .card h2:first-child{margin-top:0}
+  .drop{border:2px dashed var(--line);border-radius:6px;padding:28px 16px;text-align:center;display:grid;gap:6px;cursor:pointer;margin:6px 0 10px;background:light-dark(#faf9f6,#222220)}
+  .drop.on{border-color:var(--ink);background:light-dark(#fff8c4,#3a3620)}
+  .drop span{color:var(--sub);font-size:14px}
+  .files{list-style:none;padding:0;margin:0 0 8px;display:grid;gap:4px}
+  .files li{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;border-bottom:1px solid var(--line);padding:4px 0}
+  .files img,.files video{width:48px;height:48px;object-fit:cover;border-radius:3px;background:var(--con)}
+  .files .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .files button{min-height:36px;padding:0 10px;font-size:14px}
+  .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .steps{padding-left:22px;margin:0 0 10px}.steps li{margin-bottom:6px;color:var(--sub)}.steps li.on{color:var(--ink);font-weight:600}.steps li.done{color:var(--ink)}
+  .steps li.done::marker{content:"✓  "}
+  .mine{list-style:none;padding:0;margin:0}.mine li{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:8px 0}
+  @media(max-width:860px){.grid2,.row3{grid-template-columns:1fr}}
+</style>
+<script>
+  import { api, ApiError, remember, saved } from "../lib/api";
+  const $ = (i: string) => document.getElementById(i) as any;
+  const files: File[] = [];
+  const list = $("list"), drop = $("drop"), input = $("files");
+  const fmtMB = (b: number) => (b / 1048576).toFixed(b > 10485760 ? 0 : 1).replace(".", ",") + " MB";
+  function render() {
+    list.replaceChildren(...files.map((f, i) => {
+      const li = document.createElement("li"), url = URL.createObjectURL(f);
+      const th = document.createElement(f.type.startsWith("video") ? "video" : "img") as HTMLImageElement; th.src = url; th.alt = "";
+      const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = `${f.name} · ${fmtMB(f.size)}`;
+      const b = document.createElement("button"); b.type = "button"; b.textContent = "Entfernen"; b.onclick = () => { files.splice(i, 1); render(); };
+      li.append(th, nm, b); return li;
+    }));
+  }
+  const addFiles = (fl: FileList | null) => { for (const f of fl || []) if (/^(image|video)\//.test(f.type) || /\.(heic|heif|mov|mp4)$/i.test(f.name)) files.push(f); render(); };
+  drop.onclick = () => input.click(); drop.onkeydown = (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } };
+  input.onchange = () => { addFiles(input.files); input.value = ""; };
+  for (const ev of ["dragenter", "dragover"]) drop.addEventListener(ev, (e: DragEvent) => { e.preventDefault(); drop.classList.add("on"); });
+  for (const ev of ["dragleave", "drop"]) drop.addEventListener(ev, (e: DragEvent) => { e.preventDefault(); drop.classList.remove("on"); });
+  drop.addEventListener("drop", (e: DragEvent) => addFiles(e.dataTransfer?.files || null));
+
+  const mine = saved();
+  if (mine.length) { $("mine-c").hidden = false; $("mine").replaceChildren(...mine.map((p) => { const li = document.createElement("li"), a = document.createElement("a"); a.href = `/projekt?id=${p.id}`; a.textContent = p.name; const s = document.createElement("span"); s.className = "s"; s.textContent = new Date(p.created).toLocaleDateString("de-DE"); li.append(a, s); return li; })); }
+
+  const STEPS = ["Wohnung anlegen", "Dateien hochladen", "Bilder vorbereiten", "KI erstellt den Grundriss", "Fertig"];
+  function step(n: number, detail = "") {
+    $("status").hidden = false;
+    $("steps").replaceChildren(...STEPS.map((s, i) => { const li = document.createElement("li"); li.textContent = s; li.className = i < n ? "done" : i === n ? "on" : ""; return li; }));
+    $("detail").textContent = detail;
+  }
+  const fail = (m: string) => { $("err").textContent = m; $("go").disabled = $("blank").disabled = false; };
+
+  async function create(): Promise<{ id: string; key: string }> {
+    const p = await api.create($("name").value.trim() || "Meine Wohnung");
+    remember({ id: p.id, name: p.name, key: p.edit_key, created: new Date().toISOString() });
+    return { id: p.id, key: p.edit_key };
+  }
+  $("blank").onclick = async () => {
+    $("err").textContent = ""; $("blank").disabled = true;
+    try {
+      const { id, key } = await create();
+      const plan = { version: 1, name: $("name").value.trim() || "Meine Wohnung", height: (+$("height").value || 250) / 100, tile: +$("tile").value || null,
+        rooms: [{ id: "r1", name: "Wohnzimmer", type: "living", poly: [[0, 0], [4, 0], [4, 3.5], [0, 3.5]], floor: "vinyl" }], doors: [], windows: [], skylights: [], fixtures: [], roof: null };
+      await api.savePlan(id, key, plan as any, 0);
+      location.href = `/projekt?id=${id}&tab=plan`;
+    } catch (e) { fail((e as Error).message); }
+  };
+  $("f").onsubmit = async (e: Event) => {
+    e.preventDefault(); $("err").textContent = "";
+    if (!files.length) return fail("Bitte mindestens ein Foto oder Video auswählen.");
+    if (!$("ok").checked) return fail("Bitte der Übertragung an die KI zustimmen, oder ohne KI selbst zeichnen.");
+    $("go").disabled = $("blank").disabled = true;
+    try {
+      step(0); const { id, key } = await create();
+      // upload in batches so one big video doesn't block the photos
+      const batches: File[][] = []; let cur: File[] = [], size = 0;
+      for (const f of files) { if (cur.length && (size + f.size > 60e6 || cur.length >= 8)) { batches.push(cur); cur = []; size = 0; } cur.push(f); size += f.size; }
+      if (cur.length) batches.push(cur);
+      const total = files.reduce((s, f) => s + f.size, 0); let done = 0; const errors: string[] = [];
+      for (const b of batches) {
+        const bs = b.reduce((s, f) => s + f.size, 0);
+        const r = await api.upload(id, key, b, (fr) => step(1, `${Math.round(((done + fr * bs) / total) * 100)} % von ${fmtMB(total)}`));
+        done += bs; errors.push(...r.errors.map((x) => `${x.file}: ${x.error}`));
+      }
+      if (errors.length) $("err").textContent = "Nicht verwendet: " + errors.join("; ");
+      const hints = { tile: $("tile").value, height: $("height").value ? +$("height").value / 100 : "", rooms: $("rooms").value, notes: $("notes").value };
+      let job = await api.analyze(id, key, hints);
+      const t0 = Date.now();
+      while (job.status === "queued" || job.status === "running") {
+        step(job.status === "queued" || /Video|Start/.test(job.stage) ? 2 : 3, `${job.stage || "Wartet auf einen freien Platz"} · ${Math.round((Date.now() - t0) / 1000)} s`);
+        await new Promise((r) => setTimeout(r, 2000));
+        job = await api.job(job.id);
+      }
+      if (job.status === "failed") return fail("Die Auswertung ist fehlgeschlagen: " + job.error + " Sie können den Grundriss trotzdem selbst zeichnen.");
+      step(4, `${job.images} Bilder ausgewertet.`);
+      location.href = `/projekt?id=${id}&tab=plan`;
+    } catch (e) { fail(e instanceof ApiError ? e.message : "Unerwarteter Fehler: " + (e as Error).message); }
+  };
+</script>

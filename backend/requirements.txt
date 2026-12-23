@@ -1,0 +1,8 @@
+Django>=5.2,<6.0
+djangorestframework>=3.16,<4
+psycopg[binary]>=3.2,<4
+anthropic>=0.70
+pydantic>=2.10,<3
+Pillow>=11
+pillow-heif>=0.18
+gunicorn>=23

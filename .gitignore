@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.astro/
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/media/
+backend/staticfiles/
+.env
+_shots/
+_demo_furniture.json

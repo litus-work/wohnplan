@@ -1,0 +1,18 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="Demo: Dachgeschosswohnung" description="Begehbares 3D-Modell einer Dachgeschosswohnung, erstellt aus Handyfotos und einem Video. Möbel stellen, Türen öffnen, messen." page="demo">
+  <main id="app"><p style="padding:24px">3D-Modell wird geladen …</p></main>
+</Base>
+<script>
+  import { loadDemo, localStore } from "../lib/api";
+  import { mountViewer } from "../lib/viewer";
+  const root = document.getElementById("app")!;
+  const { plan, furniture } = await loadDemo();
+  const store = localStore("demo", furniture);
+  await mountViewer(root, plan, {
+    store, key: "demo", title: "Dachgeschosswohnung",
+    subtitle: "Aus 13 Handyfotos und einem Rundgang-Video. Maße über die Bodenfliesen 50 × 50 cm bestimmt.",
+    notice: "Demo: Ihre Möbeländerungen bleiben nur in diesem Browser.",
+  });
+</script>

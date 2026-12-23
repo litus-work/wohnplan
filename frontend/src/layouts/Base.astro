@@ -1,0 +1,30 @@
+---
+interface Props { title: string; description: string; page?: string }
+const { title, description, page } = Astro.props;
+---
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" />
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="/"><i aria-hidden="true"></i>Wohnplan</a>
+    <nav>
+      <a href="/demo" aria-current={page === "demo" ? "page" : undefined}>Demo</a>
+      <a href="/neu" aria-current={page === "neu" ? "page" : undefined}>Eigene Wohnung</a>
+      <a class="opt" href="https://github.com/litus-work/wohnplan">GitHub</a>
+    </nav>
+  </header>
+  <slot />
+</body>
+</html>
+<style is:global>
+  @import "../styles/global.css";
+</style>

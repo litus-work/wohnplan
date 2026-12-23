@@ -1,0 +1,78 @@
+---
+import Base from "../layouts/Base.astro";
+const steps = [
+  ["Aufnehmen", "Fotos oder ein Rundgang-Video mit dem Handy. Ein bekanntes Maß, etwa die Fliesengröße, macht es genauer."],
+  ["KI-Entwurf prüfen", "Claude erkennt Räume, Türen, Fenster und Schrägen. Im Editor ziehen Sie Ecken zurecht oder rechnen über eine gemessene Wand den Maßstab um."],
+  ["Begehen und möblieren", "In 3D durch die Wohnung gehen, Türen öffnen, Möbel stellen. Jedes Teil wird geprüft: Schräge, Heizkörper, Türschwenk, Durchgang."],
+];
+const checks = [
+  ["Schlafplätze", "Betten zählen sich selbst. Wie viele Monteure passen in die Wohnung?"],
+  ["Passt der Schrank?", "Unter der Dachschräge zeigt das Modell die echte Höhe an der Stelle."],
+  ["Türen frei?", "Eine Tür öffnet nur so weit, wie die Möbel es zulassen."],
+  ["Wohnfläche", "Grundfläche und Wohnfläche nach WoFlV, Schrägen eingerechnet."],
+];
+const stack = [
+  ["Frontend", "Astro, TypeScript, three.js. Wände, Dach und Öffnungen werden aus dem JSON-Grundriss erzeugt."],
+  ["Backend", "Django, Django REST Framework, PostgreSQL (JSONB für den Plan, eigene Tabellen für Medien, Jobs, Möbel)."],
+  ["KI", "Claude Vision über die Anthropic API mit erzwungenem Tool-Aufruf und JSON-Schema. Ungültige Antworten gehen einmal mit der Fehlermeldung zurück an das Modell."],
+  ["Warteschlange", "Analyse-Jobs in PostgreSQL, Worker holen sie mit SELECT … FOR UPDATE SKIP LOCKED. Kein Redis nötig."],
+  ["Datenschutz", "Fotos werden neu kodiert: EXIF und GPS sind weg, bevor etwas gespeichert oder übertragen wird. Löschen per API."],
+  ["Betrieb", "Docker Compose mit Caddy (HTTPS), Gunicorn, Worker und Postgres. Tests mit pytest und Vitest, CI auf GitHub Actions."],
+];
+---
+<Base title="Wohnplan: Grundriss und 3D aus Handyfotos" description="Aus Fotos und Videos einer Wohnung entsteht mit Claude ein Grundriss, den man in 3D begeht und möbliert.">
+<main>
+  <section class="hero">
+    <div class="copy">
+      <h1>Vom Handyvideo zur möblierten Wohnung in 3D</h1>
+      <p class="lead">Fotos hochladen, Claude zeichnet den Grundriss, Sie korrigieren ihn und stellen Möbel. Mit echten Dachschrägen, Türen und Maßen.</p>
+      <div class="cta"><a class="btn primary" href="/demo">Demo-Wohnung begehen</a><a class="btn" href="/neu">Eigene Wohnung anlegen</a></div>
+      <p class="s">Demo: 72 m² Dachgeschoss, aus 13 Fotos und einem Video vermessen.</p>
+    </div>
+    <a class="shot" href="/demo" aria-label="Zur Demo"><img src="/img/hero-3d.jpg" alt="3D-Ansicht einer möblierten Dachgeschosswohnung mit Raumnamen und Maßen" width="1400" height="900"></a>
+  </section>
+  <section class="band">
+    <h2 class="h">In drei Schritten</h2>
+    <ol class="steps">{steps.map(([t, d], i) => <li><span class="n">{i + 1}</span><b>{t}</b><p>{d}</p></li>)}</ol>
+  </section>
+  <section class="band dark">
+    <h2 class="h">Gebaut für möblierte Unterkünfte</h2>
+    <div class="checks">{checks.map(([t, d]) => <div><b>{t}</b><p>{d}</p></div>)}</div>
+    <div class="pics">
+      <img src="/img/walk.jpg" alt="Begehen: Blick aus dem Flur in ein Zimmer" loading="lazy" width="700" height="460">
+      <img src="/img/plan.jpg" alt="Grundriss von oben mit Möbeln und Maßen" loading="lazy" width="700" height="460">
+      <img src="/img/editor.jpg" alt="Grundriss-Editor mit verschiebbaren Ecken" loading="lazy" width="700" height="460">
+    </div>
+  </section>
+  <section class="band">
+    <h2 class="h">Technik</h2>
+    <div class="arch" aria-label="Ablauf">
+      <span>Browser<br><small>Upload, Editor, 3D</small></span><i>→</i><span>Django API<br><small>prüft, säubert, speichert</small></span><i>→</i><span>PostgreSQL<br><small>Plan, Jobs, Möbel</small></span><i>→</i><span>Worker<br><small>ffmpeg, Claude Vision</small></span>
+    </div>
+    <dl class="stack">{stack.map(([t, d]) => <><dt>{t}</dt><dd>{d}</dd></>)}</dl>
+    <p><a href="https://github.com/litus-work/wohnplan">Quellcode auf GitHub</a></p>
+  </section>
+</main>
+<footer class="band foot"><span>Wohnplan · Portfolio-Projekt</span><a href="https://github.com/litus-work/wohnplan">GitHub</a></footer>
+</Base>
+<style>
+  main{overflow:hidden}
+  .hero{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:clamp(20px,4vw,56px);align-items:center;padding:clamp(28px,5vw,64px) max(16px,4vw);max-width:1400px;margin:0 auto}
+  .hero h1{font-size:clamp(34px,5vw,56px)}
+  .lead{font-size:19px;max-width:44ch}
+  .cta{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 12px}
+  .shot img{width:100%;height:auto;display:block;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.18)}
+  .band{padding:clamp(32px,5vw,64px) max(16px,4vw)}.band>*{max-width:1240px;margin-left:auto;margin-right:auto}
+  .h{font-size:clamp(26px,3vw,36px);font-weight:500;margin:0 auto 20px}
+  .steps{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+  .steps li{border-top:3px solid var(--ink);padding-top:14px}.steps b{font-size:20px;display:block;margin:6px 0}
+  .n{display:inline-grid;place-items:center;width:34px;height:34px;background:var(--y);color:#111;font-weight:700;border-radius:50%}
+  .dark{background:#1a1a19;color:#f2f2ee}.dark p{color:#c9c9c3}
+  .checks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}.checks b{font-size:19px;color:var(--y)}
+  .pics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:28px}.pics img{width:100%;height:auto;border-radius:6px;display:block}
+  .arch{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:24px}
+  .arch span{background:var(--btn);padding:12px 16px;border-radius:6px;font-weight:600;line-height:1.3}.arch small{font-weight:400;color:var(--sub)}.arch i{font-style:normal;font-size:22px}
+  .stack{display:grid;grid-template-columns:160px minmax(0,1fr);gap:10px 24px}.stack dt{font-weight:600}.stack dd{margin:0}
+  .foot{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);font-size:14px}
+  @media(max-width:860px){.hero,.steps,.checks,.pics{grid-template-columns:1fr}.stack{grid-template-columns:1fr}.stack dd{margin-bottom:10px}}
+</style>

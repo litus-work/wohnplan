@@ -1,0 +1,74 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="Wohnung" description="Grundriss bearbeiten, Wohnung begehen und möblieren.">
+  <div class="pwrap">
+  <div class="ptabs" role="tablist" aria-label="Ansicht">
+    <b id="pname">Wohnung</b>
+    <button role="tab" id="t-plan" aria-selected="false">Grundriss bearbeiten</button>
+    <button role="tab" id="t-3d" aria-selected="false">3D und Möbel</button>
+    <span class="sp"></span>
+    <span class="s" id="psrc"></span>
+    <button id="share">Link kopieren</button>
+  </div>
+  <section id="ai" class="ai" hidden></section>
+  <main id="app"><p style="padding:24px">Lädt …</p></main>
+  </div>
+</Base>
+<style is:global>
+  .pwrap{display:flex;flex-direction:column;height:calc(100vh - 56px);height:calc(100dvh - 56px)}
+  .pwrap #app{flex:1;min-height:0}.pwrap .ed,.pwrap .vw{height:100%}
+  @media(max-width:860px){.pwrap{height:auto}.pwrap .ed,.pwrap .vw{height:auto}}
+  .ai details summary{cursor:pointer;font-weight:600}
+  .ptabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px max(16px,2vw);min-height:52px;border-bottom:1px solid var(--line)}
+  .ptabs b{margin-right:10px;font-size:17px}.ptabs .sp{flex:1}
+  .ptabs [aria-selected=true]{background:var(--ink);color:var(--bg)}
+  .ai{padding:12px max(16px,2vw);background:light-dark(#fff8c4,#3a3620);border-bottom:1px solid var(--line);font-size:15px}
+  .ai p{margin:0 0 6px;max-width:110ch}.ai ul{margin:0;padding-left:20px}
+  .ai button{min-height:32px;font-size:14px;margin-left:8px}
+</style>
+<script>
+  import { api, apiStore, ApiError, keyFor, localStore } from "../lib/api";
+  import { mountEditor } from "../lib/editor";
+  import { mountViewer } from "../lib/viewer";
+  const qs = new URLSearchParams(location.search), id = qs.get("id") || "";
+  const app = document.getElementById("app")!, $ = (i: string) => document.getElementById(i) as HTMLElement;
+  let project = await api.get(id).catch((e) => { app.innerHTML = `<p style="padding:24px" class="bad">${e instanceof ApiError && e.status === 404 ? "Diese Wohnung gibt es nicht (mehr)." : "Laden fehlgeschlagen."}</p>`; throw e; });
+  const key = keyFor(id), canEdit = !!key && !project.read_only;
+  $("pname").textContent = project.name; document.title = project.name + " · Wohnplan";
+  $("psrc").textContent = canEdit ? ({ ai: "KI-Entwurf, noch nicht geprüft", edited: "Bearbeitet", empty: "Leer", demo: "Demo" } as Record<string, string>)[project.plan_source] || "" : "Nur ansehen";
+  $("share").onclick = async () => { try { await navigator.clipboard.writeText(location.origin + "/projekt?id=" + id); $("share").textContent = "Kopiert"; } catch { $("share").textContent = location.origin + "/projekt?id=" + id; } };
+  const job = project.job;
+  if (job && job.status === "done" && canEdit) {
+    const a = $("ai"); a.hidden = false;
+    const qsn = project.plan?.notes || [];
+    a.innerHTML = `<details ${project.plan_source === "ai" ? "open" : ""}><summary>KI-Entwurf: so wurde gemessen${qsn.length ? `, ${qsn.length} Punkte zum Nachmessen` : ""}</summary><p class="r"></p>${qsn.length ? `<ul>${qsn.map(() => "<li></li>").join("")}</ul>` : ""}<p class="s">${job.images} Bilder, ${job.tokens.in + job.tokens.out} Tokens, Modell ${job.model}. <button type="button" id="aihide">Ausblenden</button></p></details>`;
+    a.querySelector(".r")!.textContent = job.reasoning; a.querySelectorAll("li").forEach((li, i) => (li.textContent = qsn[i]));
+    $("aihide").onclick = () => (a.hidden = true);
+  }
+  let current: { destroy(): void } | null = null, editor: ReturnType<typeof mountEditor> | null = null;
+  async function show(tab: "plan" | "3d") {
+    if (editor?.dirty && !confirmLeave()) return;
+    current?.destroy(); editor = null;
+    for (const [t, el] of [["plan", $("t-plan")], ["3d", $("t-3d")]] as const) el.setAttribute("aria-selected", String(t === tab));
+    history.replaceState(null, "", `?id=${id}&tab=${tab}`);
+    if (!project.plan) { app.innerHTML = `<p style="padding:24px">Noch kein Grundriss. <a href="/neu">Fotos hochladen</a></p>`; return; }
+    if (tab === "plan") {
+      editor = mountEditor(app, project.plan, {
+        readOnly: !canEdit,
+        onSave: async (plan) => {
+          try { project = await api.savePlan(id, key!, plan, project.plan_revision); $("psrc").textContent = "Bearbeitet"; return null; }
+          catch (e) { const er = e as ApiError; return er.status === 409 ? "Der Plan wurde in einem anderen Fenster geändert. Bitte neu laden." : er.message + (er.details.length ? ": " + er.details.join("; ") : ""); }
+        },
+      });
+      current = editor;
+    } else {
+      const store = canEdit ? apiStore(id, key!, project.furniture) : localStore("shared-" + id, project.furniture);
+      current = await mountViewer(app, project.plan, { store, key: id, title: project.name, notice: canEdit ? undefined : "Nur ansehen: Möbeländerungen bleiben in diesem Browser." });
+    }
+  }
+  const confirmLeave = () => window.confirm("Der Grundriss hat ungespeicherte Änderungen. Trotzdem wechseln?");
+  addEventListener("beforeunload", (e) => { if (editor?.dirty) e.preventDefault(); });
+  $("t-plan").onclick = () => show("plan"); $("t-3d").onclick = () => show("3d");
+  show(qs.get("tab") === "plan" && canEdit ? "plan" : "3d");
+</script>
