@@ -96,7 +96,7 @@ Caddy holt das HTTPS-Zertifikat automatisch, sobald die Domain auf den Server ze
 
 ## Grenzen
 
-- Der KI-Entwurf ist ein **Entwurf**. Topologie (welche Räume, welche Türen) trifft Claude meist gut, Maße liegen ohne Referenz oft 10–30 % daneben. Darum gibt es den Maßstab-Werkzeug und die Liste „Bitte nachmessen“.
+- Der KI-Entwurf ist ein **Entwurf**. Topologie (welche Räume, welche Türen) trifft Claude meist gut, Maße liegen ohne Referenz oft 10–30 % daneben. Darum gibt es das Maßstab-Werkzeug und die Liste „Bitte nachmessen“.
 - Die Demo-Wohnung ist von Hand nachgearbeitet (Fliesenraster und Fotogrammetrie aus dem Video), Genauigkeit etwa ±5 cm.
 - Datenschutz: Bilder gehen zur Auswertung an Anthropic. Das Formular fragt vorher nach Zustimmung, Ortsdaten werden entfernt. Projekt und Dateien lassen sich per API löschen.
 - Ein Docker-Image wurde in der Entwicklungsumgebung nicht gebaut (kein Zugriff auf Docker Hub); Backend und Frontend laufen ohne Docker getestet.
