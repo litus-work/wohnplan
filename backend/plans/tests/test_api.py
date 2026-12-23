@@ -148,3 +148,13 @@ def test_stale_running_job_is_requeued(project):
     assert jobs.requeue_stale() == 1
     j.refresh_from_db()
     assert j.status == "queued"
+
+
+def test_cors_allows_configured_frontend(client, settings):
+    settings.CORS_ALLOWED_ORIGINS = ["https://wohnplan.pages.dev"]
+    r = client.options("/api/health", HTTP_ORIGIN="https://wohnplan.pages.dev",
+                       HTTP_ACCESS_CONTROL_REQUEST_METHOD="PUT", HTTP_ACCESS_CONTROL_REQUEST_HEADERS="x-edit-key")
+    assert r["Access-Control-Allow-Origin"] == "https://wohnplan.pages.dev"
+    assert "x-edit-key" in r["Access-Control-Allow-Headers"]
+    r = client.get("/api/health", HTTP_ORIGIN="https://evil.example")
+    assert "Access-Control-Allow-Origin" not in r

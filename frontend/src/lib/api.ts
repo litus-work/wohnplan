@@ -14,20 +14,27 @@ export const keyFor = (id: string) => saved().find((p) => p.id === id)?.key || n
 export function remember(p: Saved) { try { localStorage.setItem(KEYS, JSON.stringify([p, ...saved().filter((x) => x.id !== p.id)].slice(0, 30))); } catch {} }
 export function forget(id: string) { try { localStorage.setItem(KEYS, JSON.stringify(saved().filter((x) => x.id !== id))); } catch {} }
 
+/** Empty = same origin (Docker/Caddy). Set PUBLIC_API_URL when the frontend is hosted elsewhere, e.g. Cloudflare Pages. */
+export const API_BASE = ((import.meta.env.PUBLIC_API_URL as string | undefined) || "").replace(/\/$/, "");
+
 export class ApiError extends Error { constructor(msg: string, public status: number, public details: string[] = []) { super(msg); } }
 
 async function call<T>(path: string, init: RequestInit & { key?: string | null } = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (init.body && !(init.body instanceof FormData)) headers["Content-Type"] = "application/json";
   if (init.key) headers["X-Edit-Key"] = init.key;
-  const r = await fetch("/api/" + path, { ...init, headers });
+  const r = await fetch(API_BASE + "/api/" + path, { ...init, headers });
   if (r.status === 204) return undefined as T;
+  // Static hosts answer unknown paths with HTML (404 page or SPA fallback): that means no backend.
+  if (!(r.headers.get("content-type") || "").includes("json")) throw new ApiError("Kein Server erreichbar", 0);
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new ApiError(data.error || `Fehler ${r.status}`, r.status, data.details || []);
   return data as T;
 }
 
 export const api = {
+  /** False when no backend answers, e.g. the static demo build. */
+  online: () => fetch(API_BASE + "/api/health", { headers: { Accept: "application/json" } }).then((r) => r.ok && (r.headers.get("content-type") || "").includes("json")).catch(() => false),
   create: (name: string) => call<Project & { edit_key: string }>("projects", { method: "POST", body: JSON.stringify({ name }) }),
   get: (id: string) => call<Project>(`projects/${id}`),
   demo: () => call<Project>("demo"),
@@ -41,7 +48,7 @@ export const api = {
   upload(id: string, key: string, files: File[], onProgress: (f: number) => void): Promise<{ media: Media[]; errors: { file: string; error: string }[] }> {
     return new Promise((resolve, reject) => {
       const fd = new FormData(); for (const f of files) fd.append("files", f);
-      const x = new XMLHttpRequest(); x.open("POST", `/api/projects/${id}/media`); x.setRequestHeader("X-Edit-Key", key); x.setRequestHeader("Accept", "application/json");
+      const x = new XMLHttpRequest(); x.open("POST", `${API_BASE}/api/projects/${id}/media`); x.setRequestHeader("X-Edit-Key", key); x.setRequestHeader("Accept", "application/json");
       x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
       x.onload = () => { let d: any = {}; try { d = JSON.parse(x.responseText); } catch {} if (x.status < 300 || (x.status === 400 && d.errors)) resolve({ media: d.media || [], errors: d.errors || [] }); else reject(new ApiError(d.error || `Fehler ${x.status}`, x.status)); };
       x.onerror = () => reject(new ApiError("Netzwerkfehler beim Hochladen", 0));

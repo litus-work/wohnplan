@@ -82,6 +82,21 @@ docker compose up -d --build
 
 Caddy holt das HTTPS-Zertifikat automatisch, sobald die Domain auf den Server zeigt. Beim Start laufen Migrationen und das Demo-Projekt wird angelegt. Mehr Worker: `docker compose up -d --scale worker=2`.
 
+## Statische Demo auf Cloudflare Pages
+
+Das Frontend läuft auch ohne Server: `/demo` lädt Plan und Möbel dann aus `public/demo/`, Änderungen bleiben im Browser. Upload und KI-Auswertung zeigen in diesem Modus einen Hinweis.
+
+Cloudflare Pages → *Connect to Git* → dieses Repository, dann:
+
+| Einstellung | Wert |
+|---|---|
+| Framework preset | Astro |
+| Root directory | `frontend` |
+| Build command | `npm run build` |
+| Build output | `dist` |
+
+Mit Backend: Django wie oben auf dem VPS betreiben, in Pages die Variable `PUBLIC_API_URL=https://api.example.de` setzen und im Backend `CORS_ALLOWED_ORIGINS=https://<projekt>.pages.dev` eintragen. Die Authentifizierung läuft über den Header `X-Edit-Key`, ohne Cookies.
+
 ## API (Auszug)
 
 | Methode | Pfad | |

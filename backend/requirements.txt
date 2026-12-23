@@ -6,3 +6,4 @@ pydantic>=2.10,<3
 Pillow>=11
 pillow-heif>=0.18
 gunicorn>=23
+django-cors-headers==4.9.0

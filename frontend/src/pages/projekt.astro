@@ -33,7 +33,7 @@ import Base from "../layouts/Base.astro";
   import { mountViewer } from "../lib/viewer";
   const qs = new URLSearchParams(location.search), id = qs.get("id") || "";
   const app = document.getElementById("app")!, $ = (i: string) => document.getElementById(i) as HTMLElement;
-  let project = await api.get(id).catch((e) => { app.innerHTML = `<p style="padding:24px" class="bad">${e instanceof ApiError && e.status === 404 ? "Diese Wohnung gibt es nicht (mehr)." : "Laden fehlgeschlagen."}</p>`; throw e; });
+  let project = await api.get(id).catch(async (e) => { app.innerHTML = `<p style="padding:24px" class="bad">${e instanceof ApiError && e.status === 404 ? "Diese Wohnung gibt es nicht (mehr)." : e instanceof ApiError && e.status === 0 ? "Diese Online-Demo läuft ohne Server, eigene Wohnungen gibt es hier nicht. <a href='/demo'>Zur Demo-Wohnung</a>" : "Laden fehlgeschlagen."}</p>`; throw e; });
   const key = keyFor(id), canEdit = !!key && !project.read_only;
   $("pname").textContent = project.name; document.title = project.name + " · Wohnplan";
   $("psrc").textContent = canEdit ? ({ ai: "KI-Entwurf, noch nicht geprüft", edited: "Bearbeitet", empty: "Leer", demo: "Demo" } as Record<string, string>)[project.plan_source] || "" : "Nur ansehen";
