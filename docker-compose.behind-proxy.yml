@@ -5,4 +5,4 @@
 services:
   web:
     environment: { SITE_ADDRESS: ":80" }
-    ports: !reset ["127.0.0.1:${WOHNPLAN_PORT:-8081}:80"]
+    ports: !override ["127.0.0.1:${WOHNPLAN_PORT:-8081}:80"]
