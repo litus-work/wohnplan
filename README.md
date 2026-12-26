@@ -82,6 +82,16 @@ docker compose up -d --build
 
 Caddy holt das HTTPS-Zertifikat automatisch, sobald die Domain auf den Server zeigt. Beim Start laufen Migrationen und das Demo-Projekt wird angelegt. Mehr Worker: `docker compose up -d --scale worker=2`.
 
+### Neben einer anderen Website auf demselben VPS
+
+Gehören die Ports 80/443 schon einem anderen Webserver (nginx, Caddy, Traefik), lauscht Wohnplan nur lokal:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.behind-proxy.yml up -d --build
+```
+
+In `.env` dann `PUBLIC_SITE_URL=https://wohnplan.example.de` setzen. Der vorhandene Webserver leitet die Subdomain an `127.0.0.1:8081` weiter (Uploads bis 220 MB erlauben, Timeout 10 min) und kümmert sich um das Zertifikat.
+
 ## Statische Demo auf Cloudflare Pages
 
 Das Frontend läuft auch ohne Server: `/demo` lädt Plan und Möbel dann aus `public/demo/`, Änderungen bleiben im Browser. Upload und KI-Auswertung zeigen in diesem Modus einen Hinweis.

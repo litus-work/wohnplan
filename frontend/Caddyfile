@@ -1,3 +1,11 @@
+{
+	# Behind another reverse proxy on the same host: trust its X-Forwarded-* headers,
+	# so Django sees https and builds https media URLs.
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
 	request_body /api/projects/*/media {

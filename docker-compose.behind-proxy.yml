@@ -1,0 +1,8 @@
+# Same VPS as another site whose web server already owns ports 80/443.
+# Wohnplan then listens on 127.0.0.1:${WOHNPLAN_PORT:-8081} only; the existing server
+# forwards wohnplan.<domain> there and handles HTTPS.
+#   docker compose -f docker-compose.yml -f docker-compose.behind-proxy.yml up -d --build
+services:
+  web:
+    environment: { SITE_ADDRESS: ":80" }
+    ports: !reset ["127.0.0.1:${WOHNPLAN_PORT:-8081}:80"]
